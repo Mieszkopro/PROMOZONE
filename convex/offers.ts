@@ -25,23 +25,18 @@ export const listActive = query({
     isFeatured: v.boolean(),
   })),
   handler: async (ctx, args) => {
-    const rows = args.category
-      ? await ctx.db.query("offers")
-          .withIndex("by_status_and_category", (q) =>
-            q.eq("status", "active").eq("category", args.category!),
-          )
-          .order("desc")
-          .take(40)
-      : await ctx.db.query("offers")
-          .withIndex("by_status_and_verifiedAt", (q) => q.eq("status", "active"))
-          .order("desc")
-          .take(40);
+    const rows = await ctx.db
+      .query("offers")
+      .withIndex("by_status_and_verifiedAt", (q) => q.eq("status", "active"))
+      .order("desc")
+      .take(40);
 
-    if (!args.search?.trim()) return rows;
-    const term = args.search.trim().toLocaleLowerCase("pl");
-    return rows.filter((offer) =>
-      [offer.title, offer.description, offer.store, offer.category]
-        .some((value) => value.toLocaleLowerCase("pl").includes(term)),
-    );
+    const term = args.search?.trim().toLocaleLowerCase("pl");
+    return rows.filter((offer) => {
+      const matchesCategory = !args.category || offer.category === args.category;
+      const matchesSearch = !term || [offer.title, offer.description, offer.store, offer.category]
+        .some((value) => value.toLocaleLowerCase("pl").includes(term));
+      return matchesCategory && matchesSearch;
+    });
   },
 });
